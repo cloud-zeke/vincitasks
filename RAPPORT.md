@@ -1,7 +1,7 @@
 # Rapport de TP – CI/CD M1
 
-Nom(s) : Palkadal Claudia
-Dépôt : https://github.com/cloud-zeke/vincitasks
+Nom(s) : 
+Dépôt : 
 
 ## Jour 1 – Contrôle des changements et premier pipeline
 - Règles de protection choisies et justification : 
