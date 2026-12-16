@@ -23,6 +23,7 @@ jobs:
         - run: ruff check .
 
   test:
+    name: Jobs python ${{ matrix.python-version }}
     needs: lint
     runs-on: ubuntu-latest
     strategy: 
