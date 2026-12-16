@@ -1,3 +1,4 @@
+
 name: CD
 
 on:
@@ -11,6 +12,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+      image_ref: ghcr.io/cloud-zeke/vincitasks@${{ steps.build.outputs.digest }}
+
     steps:
       - uses: actions/checkout@v4
 
@@ -30,12 +36,76 @@ jobs:
             type=sha
             type=semver,pattern={{version}}
 
-      - uses: docker/build-push-action@v6
+      - name: Définir la version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - id: build
+        uses: docker/build-push-action@v6
         with:
           context: .
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: APP_VERSION=${{ steps.meta.outputs.version }}
+          build-args: APP_VERSION=${{ steps.version.outputs.value }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy-recette:
+    runs-on: ubuntu-latest
+    needs: image
+    environment: recette
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Déployer en recette
+        run: bash scripts/deploy.sh recette "${{ needs.image.outputs.image_ref }}"
+
+      - name: Tester le déploiement
+        run: bash scripts/smoke-test.sh "${{ needs.image.outputs.version }}"
+
+  deploy-production:
+    runs-on: ubuntu-latest
+    needs: [image, deploy-recette]
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Déployer en production
+        run: bash scripts/deploy.sh production "${{ needs.image.outputs.image_ref }}"
+
+      - name: Tester le déploiement
+        run: bash scripts/smoke-test.sh "${{ needs.image.outputs.version }}"
+
+      - name: Résumé du déploiement
+        run: |
+          echo "## Déploiement en production" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Image : \`${{ needs.image.outputs.image_ref }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Version : \`${{ needs.image.outputs.version }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Commit : \`${{ github.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Auteur : \`${{ github.event.head_commit.author.name || github.actor }}\`" >> "$GITHUB_STEP_SUMMARY"
