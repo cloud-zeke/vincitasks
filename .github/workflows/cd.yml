@@ -1,4 +1,3 @@
-
 name: CD
 
 on:
@@ -97,6 +96,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Déployer en production
+        env:
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
         run: bash scripts/deploy.sh production "${{ needs.image.outputs.image_ref }}"
 
       - name: Tester le déploiement
