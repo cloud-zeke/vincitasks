@@ -118,11 +118,10 @@ jobs:
       contents: write
 
     steps:
-            steps:
-        - name: Récupérer le dépôt
-          uses: actions/checkout@v4
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
 
-        - name: Créer la GitHub Release
-          run: gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
-          env:
-            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Créer la GitHub Release
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,3 +1,4 @@
+
 name: CI
 
 on:
@@ -8,45 +9,60 @@ on:
 
 permissions:
   contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-
   lint:
-    name: Jobs Lint
+    name: Lint Python
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
 
-      - run: pip install -r requirements-dev.txt
-      - run: ruff check .
+      - name: Installer les dépendances
+        run: pip install -r requirements-dev.txt
+
+      - name: Vérifier le code avec Ruff
+        run: ruff check .
 
   test:
-    name: Jobs python ${{ matrix.python-version }}
+    name: Tests Python ${{ matrix.python-version }}
     needs: lint
     runs-on: ubuntu-latest
-    strategy: 
+
+    strategy:
+      fail-fast: false
       matrix:
-        python-version: [3.11, 3.12]
+        python-version: ["3.11", "3.12"]
 
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: requirements-dev.txt
 
-      - run: pip install -r requirements-dev.txt
-      - run: pytest --junitxml=rapport-tests.xml
-      - name: Archiver le rapport 
+      - name: Installer les dépendances
+        run: pip install -r requirements-dev.txt
+
+      - name: Exécuter les tests
+        run: pytest --junitxml=rapport-tests.xml
+
+      - name: Archiver le rapport
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rapport-tests
+          name: rapport-tests-python-${{ matrix.python-version }}
           path: rapport-tests.xml
+          if-no-files-found: ignore
